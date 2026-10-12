@@ -1,5 +1,5 @@
 [package]
-name = "racing_car"
+name = "racing-car"
 version = "0.1.0"
 edition = "2024"
 
