@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-10-12
+
+- Commit: Renamed Cargo package to use hyphen convention.
+  - Aligned the Cargo package name with the repository folder and Rust naming conventions.
+
 ## 2026-08-16
 
 - Commit: Add FPS counter, steering sensitivity and credits screens to the menu.
