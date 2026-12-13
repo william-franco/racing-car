@@ -7,6 +7,8 @@
 // Queries do Bevy com vários filtros disparam esse lint sem que haja ganho real
 // em criar aliases de tipo para cada uma delas.
 #![allow(clippy::type_complexity)]
+// Bevy 0.20 migra botões para Hovered/Pressed/Activate; manter Interaction até refatorar o menu.
+#![allow(deprecated)]
 
 mod audio;
 mod camera;

@@ -1,7 +1,7 @@
 # Racing Car
 
-Jogo de corrida 3D arcade escrito do zero em Rust com [Bevy 0.19](https://bevy.org)
-e física do [Avian3D 0.7](https://github.com/Jondolf/avian). Todo o conteúdo é
+Jogo de corrida 3D arcade escrito do zero em Rust com [Bevy 0.20](https://bevy.org)
+e física do [Avian3D 0.8](https://github.com/Jondolf/avian). Todo o conteúdo é
 procedural: a pista, os carros, o cenário e o som do motor são gerados em código,
 sem depender de modelos externos.
 
@@ -107,8 +107,8 @@ chega a girar quanto a rapidez com que ele responde à tecla.
 
 | Crate     | Versão   | Para quê                                                  |
 | --------- | -------- | --------------------------------------------------------- |
-| `bevy`    | 0.19.0   | Motor: ECS, render, UI, áudio e o `bevy_dev_tools` do overlay de FPS |
-| `avian3d` | 0.7.0    | Física: corpos rígidos, colisores, raycast e sensores      |
+| `bevy`    | 0.20.1   | Motor: ECS, render, UI, áudio e o `bevy_dev_tools` do overlay de FPS |
+| `avian3d` | 0.8.0    | Física: corpos rígidos, colisores, raycast e sensores      |
 | `rand`    | 0.10     | Variação dos pilotos de IA e espalhamento do cenário       |
 | `serde`   | 1.0      | Serialização do perfil salvo                               |
 | `ron`     | 0.12     | Formato do arquivo de perfil                               |
@@ -167,7 +167,7 @@ git add . && git commit -m ":construction_worker: Added CI build system." && git
 
 Desenvolvido por William Franco — <https://github.com/william-franco/racing-car>.
 
-Motor [Bevy 0.19](https://bevy.org) e física [Avian3D 0.7](https://github.com/Jondolf/avian).
+Motor [Bevy 0.20](https://bevy.org) e física [Avian3D 0.8](https://github.com/Jondolf/avian).
 A tipografia é a Fira Sans, da Mozilla, distribuída sob a SIL Open Font License
 1.1 (`assets/fonts/OFL.txt`). O mesmo conteúdo está na tela **Créditos** do menu
 principal.

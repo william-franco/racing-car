@@ -8,6 +8,7 @@ use bevy::app::AppExit;
 use bevy::ecs::component::Mutable;
 use bevy::ecs::spawn::SpawnWith;
 use bevy::prelude::*;
+use bevy::ui_widgets::Button;
 
 use crate::core::settings::{
     DisplayQuality, LapCount, OpponentCount, Records, ShowFps, SteerSensitivity, Volume,

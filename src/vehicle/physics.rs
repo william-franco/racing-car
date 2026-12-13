@@ -259,8 +259,8 @@ fn vehicle_dynamics(
     }
 
     for (entity, config, input, mut engine, chassis, center_of_mass, mut forces) in &mut cars {
-        let position = forces.position().0;
-        let rotation = forces.rotation().0;
+        let position = forces.position();
+        let rotation = forces.rotation();
         let linear = forces.linear_velocity();
         let angular = forces.angular_velocity();
         let com = position + rotation * center_of_mass.0;
@@ -391,8 +391,8 @@ fn vehicle_dynamics(
             // é uma rotação negativa em torno de Y.
             let steer = if wheel.steered { engine.steer } else { 0.0 };
             let steer_rotation = Quat::from_axis_angle(up, -steer);
-            let wheel_forward = project(steer_rotation * forward, normal);
-            let wheel_right = project(steer_rotation * right, normal);
+            let wheel_forward = project(steer_rotation.mul_vec3(forward), normal);
+            let wheel_right = project(steer_rotation.mul_vec3(right), normal);
             if wheel_forward == Vec3::ZERO || wheel_right == Vec3::ZERO {
                 continue;
             }

@@ -1,6 +1,7 @@
 //! Tela de resultados, exibida sobre a pista quando a corrida acaba.
 
 use bevy::prelude::*;
+use bevy::ui_widgets::Button;
 
 use crate::core::state::{GameState, RacePhase};
 use crate::race::records::format_lap_time;

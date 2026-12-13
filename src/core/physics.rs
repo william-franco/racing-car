@@ -67,7 +67,7 @@ impl Plugin for GamePhysicsPlugin {
             // o bastante para não inventar contato e muito maior que zero, que
             // deixaria o solver trabalhar só depois da penetração.
             .insert_resource(NarrowPhaseConfig {
-                default_speculative_margin: 0.02,
+                contact_tolerance: 0.02,
                 ..default()
             });
     }
