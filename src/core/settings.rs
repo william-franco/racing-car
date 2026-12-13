@@ -120,6 +120,26 @@ impl Default for OpponentCount {
     }
 }
 
+/// Modelo de carro escolhido pelo jogador (índice em `CAR_MODEL_FILES`).
+///
+/// Não é salvo em disco: a escolha vale para a sessão e volta ao padrão ao abrir o jogo.
+#[derive(Resource, Debug, PartialEq, Eq, Clone, Copy, Default)]
+pub struct PlayerModel(pub usize);
+
+/// Cor de pintura escolhida pelo jogador (índice em `PLAYER_PAINTS`).
+#[derive(Resource, Debug, PartialEq, Eq, Clone, Copy, Default)]
+pub struct PlayerColor(pub usize);
+
+/// Cenário da corrida escolhido no menu.
+#[derive(Resource, Debug, PartialEq, Eq, Clone, Copy, Default)]
+pub enum Scenery {
+    /// Circuito original, com grama e árvores.
+    #[default]
+    Circuit,
+    /// Deserto do Egito, com areia, dunas e pirâmides.
+    Desert,
+}
+
 /// Recordes acumulados entre sessões.
 #[derive(Resource, Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Records {
@@ -198,7 +218,10 @@ pub struct SettingsPlugin;
 impl Plugin for SettingsPlugin {
     fn build(&self, app: &mut App) {
         let save = load();
-        app.insert_resource(save.quality)
+        app.init_resource::<PlayerModel>()
+            .init_resource::<PlayerColor>()
+            .init_resource::<Scenery>()
+            .insert_resource(save.quality)
             .insert_resource(save.show_fps)
             .insert_resource(save.steer)
             .insert_resource(save.volume)

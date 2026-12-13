@@ -44,18 +44,6 @@ fn build(size: u32, repeat: bool, mut pixel: impl FnMut(u32, u32) -> [u8; 4]) ->
     image
 }
 
-/// Asfalto: cinza escuro granulado, com pontos mais claros de brita.
-pub fn asphalt() -> Image {
-    build(128, true, |x, y| {
-        let grain = noise(x, y, 7);
-        let patch = noise(x / 16, y / 16, 91);
-        let base = 46.0 + grain * 26.0 + patch * 10.0;
-        let value = base.clamp(0.0, 255.0) as u8;
-        [value, value, (value as f32 * 1.04).min(255.0) as u8, 255]
-    })
-}
-
-/// Grama: verde irregular com manchas mais escuras.
 pub fn grass() -> Image {
     build(128, true, |x, y| {
         let grain = noise(x, y, 23);

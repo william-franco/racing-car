@@ -1,9 +1,10 @@
 # Racing Car
 
 Jogo de corrida 3D arcade escrito do zero em Rust com [Bevy 0.20](https://bevy.org)
-e física do [Avian3D 0.8](https://github.com/Jondolf/avian). Todo o conteúdo é
-procedural: a pista, os carros, o cenário e o som do motor são gerados em código,
-sem depender de modelos externos.
+e física do [Avian3D 0.8](https://github.com/Jondolf/avian). A pista, a física,
+as rodas e grande parte do cenário continuam procedurais; a carroceria e alguns
+adereços vêm de malhas [Sculta](https://www.npmjs.com/package/sculta-3d) em
+`assets/models/` (fonte paramétrica em `design/`).
 
 O alvo é o desktop Linux (X11 e Wayland).
 

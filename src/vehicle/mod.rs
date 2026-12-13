@@ -10,13 +10,13 @@ use bevy::prelude::*;
 use rand::SeedableRng;
 use rand::rngs::SmallRng;
 
-use crate::core::settings::OpponentCount;
+use crate::core::settings::{OpponentCount, PlayerColor, PlayerModel};
 use crate::core::state::{AiCar, GameState, PlayerCar};
 use crate::world::track::TrackLayout;
 
 use ai::AiDriver;
 use input::RespawnRequested;
-use model::{CarMeshes, CarPaint, spawn_car};
+use model::{CarBodyScenes, CarMeshes, CarPaint, paint_car_bodies, spawn_car};
 use physics::{CarConfig, DriveInput, EngineState};
 
 /// Altura do centro do chassi ao nascer, com a suspensão a meio curso.
@@ -46,10 +46,12 @@ impl Plugin for VehiclePlugin {
             input::VehicleInputPlugin,
             ai::VehicleAiPlugin,
         ))
+        .add_systems(Startup, init_vehicle_visuals)
         .add_systems(OnEnter(GameState::Racing), spawn_grid)
         .add_systems(
             Update,
-            (handle_respawn, rescue_stuck_cars).run_if(in_state(GameState::Racing)),
+            (handle_respawn, rescue_stuck_cars, paint_car_bodies)
+                .run_if(in_state(GameState::Racing)),
         );
     }
 }
@@ -72,12 +74,20 @@ fn grid_pose(layout: &TrackLayout, slot: usize) -> Transform {
         .with_rotation(sample.orientation())
 }
 
+fn init_vehicle_visuals(asset_server: Res<AssetServer>, mut commands: Commands) {
+    commands.insert_resource(CarBodyScenes::load(&asset_server));
+}
+
+#[allow(clippy::too_many_arguments)]
 fn spawn_grid(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     layout: Res<TrackLayout>,
     opponents: Res<OpponentCount>,
+    car_body_scene: Res<CarBodyScenes>,
+    player_model: Res<PlayerModel>,
+    player_color: Res<PlayerColor>,
 ) {
     let car_meshes = CarMeshes::new(&mut meshes);
     // Semente fixa: o mesmo grid em toda partida, o que torna as corridas
@@ -92,6 +102,8 @@ fn spawn_grid(
         let entity = spawn_car(
             &mut commands,
             &car_meshes,
+            Some(car_body_scene.as_ref()),
+            slot % model::CAR_MODEL_FILES.len(),
             &mut materials,
             opponent_config(slot),
             CarPaint::opponent(slot),
@@ -112,9 +124,11 @@ fn spawn_grid(
     let player = spawn_car(
         &mut commands,
         &car_meshes,
+        Some(car_body_scene.as_ref()),
+        player_model.0,
         &mut materials,
         CarConfig::default(),
-        CarPaint::PLAYER,
+        CarPaint::player_choice(player_color.0),
         grid_pose(&layout, player_slot),
     );
 
@@ -200,6 +214,11 @@ struct StuckTimer(f32);
 /// Nenhuma curva do circuito é lenta o bastante para se andar assim de propósito.
 const STALLED_SPEED: f32 = 2.5;
 
+/// Distância fora do asfalto a partir da qual o carro passou da cerca.
+/// A cerca fica em 12 m de acostamento + 1,5 m de folga; 16 m já é fora dela.
+/// Quem chega aqui volta à pista na hora, sem esperar o cronômetro de encalhe.
+const BEYOND_BARRIER: f32 = 16.0;
+
 #[allow(clippy::type_complexity)]
 fn rescue_stuck_cars(
     time: Res<Time>,
@@ -224,7 +243,8 @@ fn rescue_stuck_cars(
         // Acelerar sem sair do lugar é sinal de carro preso no guard-rail ou
         // enroscado em outro carro; sem isso ele ficaria ali a corrida inteira.
         let stalled = input.throttle > 0.3 && linear.length() < STALLED_SPEED;
-        let in_trouble = upright < 0.25 || location.off_track() > 22.0 || stalled;
+        let beyond_barrier = location.off_track() > BEYOND_BARRIER;
+        let in_trouble = upright < 0.25 || beyond_barrier || stalled;
 
         let elapsed = match timer {
             Some(mut timer) => {
@@ -241,9 +261,24 @@ fn rescue_stuck_cars(
             }
         };
 
-        if elapsed > 3.0 {
+        if beyond_barrier || elapsed > 3.0 {
             place_on_track(&layout, &mut (position, rotation, linear, angular));
             commands.entity(entity).insert(StuckTimer::default());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::track::mesh::VERGE_WIDTH;
+
+    #[test]
+    fn limite_de_saida_fica_alem_da_cerca() {
+        // A cerca fica a VERGE_WIDTH + folga (1,5 m) do asfalto; o limite de
+        // resgate precisa estar além dela, senão o carro seria resgatado
+        // ainda dentro do acostamento.
+        const RAIL_OFFSET: f32 = VERGE_WIDTH + 1.5;
+        assert!(BEYOND_BARRIER > RAIL_OFFSET);
     }
 }

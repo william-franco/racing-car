@@ -1,7 +1,9 @@
 //! Adereços do circuito: guard-rails, cones, pórtico de largada e bandeiras.
 
 use avian3d::prelude::*;
+use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
+use bevy::world_serialization::WorldAssetRoot;
 
 use crate::core::physics::GameLayer;
 use crate::core::settings::DisplayQuality;
@@ -16,12 +18,34 @@ const RAIL_SPACING: f32 = 10.0;
 /// Folga entre a borda do acostamento e o guard-rail.
 const RAIL_MARGIN: f32 = 1.5;
 
-const RAIL_HEIGHT: f32 = 0.95;
+/// Altura da parede do guard-rail, medida a partir do asfalto.
+const RAIL_WALL_HEIGHT: f32 = 1.0;
+
+/// Espessura da parede. Precisa ser grossa o bastante para o carro não
+/// atravessá-la em impacto rápido (o colisor fino antigo tinha 0,22 m).
+const RAIL_THICKNESS: f32 = 0.45;
+
+/// Malhas GLB dos adereços (Sculta), carregadas uma vez.
+#[derive(Resource, Clone)]
+pub struct PropScenes {
+    pub traffic_cone: Handle<WorldAsset>,
+    pub rail_post: Handle<WorldAsset>,
+}
+
+impl PropScenes {
+    pub fn load(asset_server: &AssetServer) -> Self {
+        Self {
+            traffic_cone: asset_server
+                .load(GltfAssetLabel::Scene(0).from_asset("models/traffic_cone.glb")),
+            rail_post: asset_server
+                .load(GltfAssetLabel::Scene(0).from_asset("models/rail_post.glb")),
+        }
+    }
+}
 
 pub struct PropMaterials {
     pub rail: Handle<StandardMaterial>,
     pub post: Handle<StandardMaterial>,
-    pub cone: Handle<StandardMaterial>,
     pub trunk: Handle<StandardMaterial>,
     pub leaves: Handle<StandardMaterial>,
     pub concrete: Handle<StandardMaterial>,
@@ -43,7 +67,6 @@ impl PropMaterials {
         Self {
             rail: solid(Color::srgb(0.72, 0.74, 0.78), 0.35, 0.85),
             post: solid(Color::srgb(0.35, 0.36, 0.39), 0.6, 0.5),
-            cone: solid(Color::srgb(0.95, 0.35, 0.1), 0.7, 0.0),
             trunk: solid(Color::srgb(0.31, 0.21, 0.14), 0.9, 0.0),
             leaves: solid(Color::srgb(0.16, 0.42, 0.18), 0.95, 0.0),
             concrete: solid(Color::srgb(0.66, 0.65, 0.62), 0.85, 0.0),
@@ -58,10 +81,12 @@ pub fn spawn_guard_rails(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     props: &PropMaterials,
+    prop_scenes: &PropScenes,
     layout: &TrackLayout,
 ) {
-    let rail_mesh = meshes.add(Cuboid::new(1.0, 0.34, 1.0));
-    let post_mesh = meshes.add(Cuboid::new(0.16, RAIL_HEIGHT, 0.16));
+    // Cubo unitário: a escala do `Transform` dá o tamanho real, e o Avian aplica
+    // essa mesma escala ao colisor, então visual e colisor coincidem.
+    let rail_mesh = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
 
     let steps = (layout.length() / RAIL_SPACING).floor().max(4.0) as usize;
     let step = layout.length() / steps as f32;
@@ -83,7 +108,7 @@ pub fn spawn_guard_rails(
                 continue;
             }
 
-            let middle = a.midpoint(b) + Vec3::Y * (RAIL_HEIGHT - 0.1);
+            let middle = a.midpoint(b) + Vec3::Y * (RAIL_WALL_HEIGHT * 0.5);
             let rotation = Quat::from_rotation_arc(Vec3::NEG_Z, span / length);
 
             // A barra é um cubo esticado no comprimento do vão, o que dá um
@@ -97,9 +122,9 @@ pub fn spawn_guard_rails(
                 MeshMaterial3d(props.rail.clone()),
                 Transform::from_translation(middle)
                     .with_rotation(rotation)
-                    .with_scale(Vec3::new(0.22, 1.0, length)),
+                    .with_scale(Vec3::new(RAIL_THICKNESS, RAIL_WALL_HEIGHT, length)),
                 RigidBody::Static,
-                Collider::cuboid(1.0, 0.34, 1.0),
+                Collider::cuboid(1.0, 1.0, 1.0),
                 GameLayer::barrier(),
                 Friction::new(0.2),
                 Restitution::new(0.1),
@@ -107,9 +132,8 @@ pub fn spawn_guard_rails(
 
             commands.spawn((
                 DespawnOnExit(GameState::Racing),
-                Mesh3d(post_mesh.clone()),
-                MeshMaterial3d(props.post.clone()),
-                Transform::from_translation(a + Vec3::Y * (RAIL_HEIGHT * 0.5)),
+                WorldAssetRoot(prop_scenes.rail_post.clone()),
+                Transform::from_translation(a),
             ));
         }
     }
@@ -118,16 +142,10 @@ pub fn spawn_guard_rails(
 /// Cones alinhados nas entradas de curva, apenas decorativos.
 pub fn spawn_cones(
     commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    props: &PropMaterials,
+    prop_scenes: &PropScenes,
     layout: &TrackLayout,
     quality: DisplayQuality,
 ) {
-    let cone = meshes.add(Cone {
-        radius: 0.34,
-        height: 0.8,
-    });
-
     let spacing = 26.0 / quality.scenery_density().max(0.2);
     let steps = (layout.length() / spacing).floor().max(4.0) as usize;
 
@@ -142,9 +160,8 @@ pub fn spawn_cones(
             let position = (sample.center + sample.right * lateral).with_y(GROUND_Y + 0.4);
             commands.spawn((
                 DespawnOnExit(GameState::Racing),
-                Mesh3d(cone.clone()),
-                MeshMaterial3d(props.cone.clone()),
-                Transform::from_translation(position),
+                WorldAssetRoot(prop_scenes.traffic_cone.clone()),
+                Transform::from_translation(position.with_y(GROUND_Y)),
             ));
         }
     }

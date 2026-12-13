@@ -1,7 +1,7 @@
 //! Tela de resultados, exibida sobre a pista quando a corrida acaba.
 
 use bevy::prelude::*;
-use bevy::ui_widgets::Button;
+use bevy::ui_widgets::{Activate, Button};
 
 use crate::core::state::{GameState, RacePhase};
 use crate::race::records::format_lap_time;
@@ -26,7 +26,7 @@ pub struct ResultsPlugin;
 impl Plugin for ResultsPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(OnEnter(RacePhase::Finished), show_results)
-            .add_systems(Update, results_action.run_if(in_state(RacePhase::Finished)))
+            .add_observer(on_results_activate)
             .add_systems(
                 Update,
                 apply_restart
@@ -137,6 +137,7 @@ fn show_results(
                     children![
                         (
                             Button,
+                            Interaction::default(),
                             theme::button_node(),
                             theme::button_visuals(),
                             ResultsAction::Restart,
@@ -144,6 +145,7 @@ fn show_results(
                         ),
                         (
                             Button,
+                            Interaction::default(),
                             theme::button_node(),
                             theme::button_visuals(),
                             ResultsAction::BackToMenu,
@@ -156,24 +158,24 @@ fn show_results(
     ));
 }
 
-fn results_action(
+/// Ativa um botão da tela de resultados (mouse ou Enter com foco).
+fn on_results_activate(
+    activate: On<Activate>,
+    actions: Query<&ResultsAction>,
     mut commands: Commands,
-    buttons: Query<(&Interaction, &ResultsAction), (Changed<Interaction>, With<Button>)>,
     mut game: ResMut<NextState<GameState>>,
     mut phase: ResMut<NextState<RacePhase>>,
 ) {
-    for (interaction, action) in &buttons {
-        if *interaction != Interaction::Pressed {
-            continue;
-        }
+    let Ok(action) = actions.get(activate.entity) else {
+        return;
+    };
 
-        // Nos dois casos a corrida é desmontada; correr de novo apenas deixa
-        // um pedido que o menu reaproveita no quadro seguinte.
-        game.set(GameState::Menu);
-        phase.set(RacePhase::Inactive);
+    // Nos dois casos a corrida é desmontada; correr de novo apenas deixa
+    // um pedido que o menu reaproveita no quadro seguinte.
+    game.set(GameState::Menu);
+    phase.set(RacePhase::Inactive);
 
-        if matches!(action, ResultsAction::Restart) {
-            commands.insert_resource(PendingRestart);
-        }
+    if matches!(action, ResultsAction::Restart) {
+        commands.insert_resource(PendingRestart);
     }
 }

@@ -66,14 +66,21 @@ pub fn panel() -> impl Bundle {
         Node {
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
-            padding: UiRect::axes(px(46), px(30)),
+            padding: UiRect::axes(px(46), px(34)),
             border: UiRect::all(px(2)),
-            border_radius: BorderRadius::all(px(10)),
-            row_gap: px(6),
+            border_radius: BorderRadius::all(px(12)),
+            row_gap: px(8),
             ..default()
         },
         BackgroundColor(PANEL),
         BorderColor::all(BORDER),
+        BoxShadow(vec![ShadowStyle {
+            color: Color::srgba(0.0, 0.0, 0.0, 0.45),
+            x_offset: px(0),
+            y_offset: px(10),
+            blur_radius: px(28),
+            spread_radius: px(-4),
+        }]),
     )
 }
 
@@ -132,6 +139,10 @@ pub fn subheading() -> impl Bundle + Clone {
 
 pub fn caption() -> impl Bundle + Clone {
     text(20.0, TEXT_DIM)
+}
+
+pub fn tagline() -> impl Bundle + Clone {
+    text(22.0, TEXT_DIM)
 }
 
 /// Faixa quadriculada que enfeita o topo e o rodapé dos painéis.

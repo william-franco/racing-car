@@ -1,0 +1,32 @@
+# Fonte Sculta para assets/models/car_body.glb (Z-up; glTF export → Y-up no Bevy).
+# Dimensões de referência: L=4.3 m, W=1.9 m, H=0.72 m (ver vehicle/model.rs).
+units("m")
+L = 4.3
+W = 1.9
+H = 0.72
+
+_shell = box(W * 0.92, L * 0.56, H * 0.44, z0=0.08)
+  | bevel(vertical, 0.055, segs=2)
+_hood = box(W * 0.88, L * 0.30, H * 0.14, z0=H * 0.44)
+  | move(0, -L * 0.32, 0)
+_cabin = box(W * 0.74, L * 0.34, H * 0.36, z0=H * 0.48)
+  | move(0, L * 0.05, 0)
+  | bevel(vertical, 0.04, segs=1)
+_rear = box(W * 0.86, L * 0.22, H * 0.18, z0=H * 0.42)
+  | move(0, L * 0.30, 0)
+
+body_shell = _shell | add(_hood) | add(_cabin) | add(_rear)
+  | mat("paint", color=(0.85, 0.16, 0.12), metallic=0.45, roughness=0.32)
+
+glass = box(W * 0.68, L * 0.30, H * 0.28, z0=H * 0.5)
+  | move(0, L * 0.05, 0)
+  | mat("glass", color=(0.09, 0.14, 0.2, 0.9), metallic=0.1, roughness=0.08, transmission=0.4)
+
+_wing = box(W * 0.80, L * 0.36, H * 0.07, z0=H * 0.78)
+  | move(0, L * 0.34, 0)
+  | rot(14, 0, 0)
+wing = _wing | mat("accent", color=(0.14, 0.14, 0.16), metallic=0.2, roughness=0.4)
+
+body_shell = body_shell | move(0, 0.13, -0.34)
+glass = glass | move(0, 0.13, -0.34)
+wing = wing | move(0, 0.13, -0.34)

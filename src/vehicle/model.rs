@@ -1,16 +1,37 @@
-//! Montagem procedural do carro: carroceria, aerofólio, faróis e rodas.
+//! Montagem do carro: carroceria (GLB do Sculta ou fallback procedural),
+//! aerofólio, faróis e rodas.
 //!
-//! Nada aqui depende de arquivos de modelo — o veículo inteiro é composto de
-//! primitivas do Bevy, o que mantém o projeto autocontido e deixa a paleta de
-//! cada carro configurável em tempo de execução.
+//! Física e rodas continuam procedurais; a carroceria pode vir de
+//! `assets/models/car_*.glb` (modelos do Sculta, ver `CAR_MODEL_FILES`).
 
 use avian3d::prelude::*;
+use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
+use bevy::world_serialization::WorldAssetRoot;
 
 use crate::core::physics::GameLayer;
 use crate::core::state::GameState;
 
 use super::physics::{CarChassis, CarConfig, DriveInput, EngineState, Wheel, WheelState};
+
+/// Carroceria visual exportada do Sculta; `false` volta aos cubos procedurais.
+pub const USE_GLB_CAR_BODY: bool = true;
+
+/// Modelos de carro disponíveis no menu, em GLB do Sculta.
+pub const CAR_MODEL_FILES: [&str; 3] = [
+    "models/car_sedan.glb",
+    "models/car_sport.glb",
+    "models/car_hatch.glb",
+];
+
+/// Nome do material pintável dentro do GLB (`mat("paint", ...)` no Sculta).
+/// O Bevy nomeia a malha como `<malha>.<material>`, então basta o sufixo.
+pub const PAINT_MATERIAL_SUFFIX: &str = ".paint";
+
+/// Os GLB do Sculta têm altura em Y e frente em +Z; o jogo espera a frente em −Z.
+fn glb_body_rotation() -> Quat {
+    Quat::from_rotation_y(std::f32::consts::PI)
+}
 
 /// Dimensões do chassi usadas tanto pelo colisor quanto pela carroceria.
 pub const CAR_LENGTH: f32 = 4.3;
@@ -45,7 +66,23 @@ pub struct CarPaint {
     pub glass: Color,
 }
 
+/// Cores de pintura que o jogador pode escolher no menu.
+pub const PLAYER_PAINTS: [Color; 4] = [
+    Color::srgb(0.85, 0.16, 0.12),
+    Color::srgb(0.12, 0.36, 0.85),
+    Color::srgb(0.95, 0.78, 0.12),
+    Color::srgb(0.96, 0.96, 0.96),
+];
+
 impl CarPaint {
+    /// Pintura do jogador a partir da cor escolhida no menu.
+    pub fn player_choice(index: usize) -> Self {
+        Self {
+            body: PLAYER_PAINTS[index % PLAYER_PAINTS.len()],
+            ..Self::PLAYER
+        }
+    }
+
     pub const PLAYER: Self = Self {
         body: Color::srgb(0.85, 0.16, 0.12),
         accent: Color::srgb(0.96, 0.96, 0.96),
@@ -88,6 +125,30 @@ pub struct CarMeshes {
     rim: Handle<Mesh>,
     spoke: Handle<Mesh>,
 }
+
+/// Cenas GLB de todos os modelos de carro, carregadas uma vez na inicialização.
+#[derive(Resource, Clone)]
+pub struct CarBodyScenes {
+    pub scenes: Vec<Handle<WorldAsset>>,
+    /// Roda completa (pneu e aro) do Sculta, filha de cada `Wheel`.
+    pub wheel: Handle<WorldAsset>,
+}
+
+impl CarBodyScenes {
+    pub fn load(asset_server: &AssetServer) -> Self {
+        Self {
+            scenes: CAR_MODEL_FILES
+                .iter()
+                .map(|file| asset_server.load(GltfAssetLabel::Scene(0).from_asset(*file)))
+                .collect(),
+            wheel: asset_server.load(GltfAssetLabel::Scene(0).from_asset("models/wheel.glb")),
+        }
+    }
+}
+
+/// Cor da pintura de um carro, lida pelo sistema que pinta a malha do GLB.
+#[derive(Component, Clone, Copy)]
+pub struct CarPaintTarget(pub CarPaint);
 
 impl CarMeshes {
     pub fn new(meshes: &mut Assets<Mesh>) -> Self {
@@ -168,9 +229,12 @@ impl CarMaterials {
 }
 
 /// Cria um carro completo e devolve a entidade do chassi.
+#[allow(clippy::too_many_arguments)]
 pub fn spawn_car(
     commands: &mut Commands,
     car_meshes: &CarMeshes,
+    car_body_scene: Option<&CarBodyScenes>,
+    model: usize,
     materials: &mut Assets<StandardMaterial>,
     config: CarConfig,
     paint: CarPaint,
@@ -188,7 +252,7 @@ pub fn spawn_car(
             if front { -WHEELBASE } else { WHEELBASE },
         );
 
-        commands
+        let wheel_entity = commands
             .spawn((
                 Wheel {
                     index,
@@ -201,37 +265,42 @@ pub fn spawn_car(
                 WheelState::default(),
                 Transform::from_translation(anchor - Vec3::Y * config.suspension_rest),
                 Visibility::default(),
-                children![
-                    (
-                        Mesh3d(car_meshes.tyre.clone()),
-                        MeshMaterial3d(palette.rubber.clone()),
-                        // O cilindro nasce em pé; deitá-lo alinha o eixo com X.
-                        Transform::from_rotation(Quat::from_rotation_z(
-                            std::f32::consts::FRAC_PI_2
-                        )),
-                    ),
-                    (
-                        Mesh3d(car_meshes.rim.clone()),
-                        MeshMaterial3d(palette.metal.clone()),
-                        Transform::from_rotation(Quat::from_rotation_z(
-                            std::f32::consts::FRAC_PI_2
-                        )),
-                    ),
-                    (
-                        Mesh3d(car_meshes.spoke.clone()),
-                        MeshMaterial3d(palette.accent.clone()),
-                        Transform::default(),
-                    ),
-                    (
-                        Mesh3d(car_meshes.spoke.clone()),
-                        MeshMaterial3d(palette.accent.clone()),
-                        Transform::from_rotation(Quat::from_rotation_x(
-                            std::f32::consts::FRAC_PI_2
-                        )),
-                    ),
-                ],
             ))
-            .id()
+            .id();
+
+        // Com o GLB da roda, o pneu e o aro vêm do Sculta; sem ele, usamos as
+        // primitivas procedurais. Em ambos os casos a malha é filha da `Wheel`,
+        // então acompanha a suspensão e o giro.
+        let wheel_scene = car_body_scene.map(|assets| assets.wheel.clone());
+        commands.entity(wheel_entity).with_children(|parent| {
+            if let Some(scene) = wheel_scene {
+                parent.spawn(WorldAssetRoot(scene));
+            } else {
+                parent.spawn((
+                    Mesh3d(car_meshes.tyre.clone()),
+                    MeshMaterial3d(palette.rubber.clone()),
+                    // O cilindro nasce em pé; deitá-lo alinha o eixo com X.
+                    Transform::from_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+                ));
+                parent.spawn((
+                    Mesh3d(car_meshes.rim.clone()),
+                    MeshMaterial3d(palette.metal.clone()),
+                    Transform::from_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+                ));
+                parent.spawn((
+                    Mesh3d(car_meshes.spoke.clone()),
+                    MeshMaterial3d(palette.accent.clone()),
+                    Transform::default(),
+                ));
+                parent.spawn((
+                    Mesh3d(car_meshes.spoke.clone()),
+                    MeshMaterial3d(palette.accent.clone()),
+                    Transform::from_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+                ));
+            }
+        });
+
+        wheel_entity
     });
 
     let body = (
@@ -273,12 +342,46 @@ pub fn spawn_car(
         .id();
 
     commands.entity(chassis).add_children(&wheels);
-    spawn_body(commands, chassis, car_meshes, &palette);
+    spawn_body(
+        commands,
+        chassis,
+        car_meshes,
+        car_body_scene,
+        model,
+        paint,
+        &palette,
+    );
     chassis
 }
 
 /// Todos os volumes visuais da carroceria, presos ao chassi.
 fn spawn_body(
+    commands: &mut Commands,
+    chassis: Entity,
+    meshes: &CarMeshes,
+    car_body_scene: Option<&CarBodyScenes>,
+    model: usize,
+    paint: CarPaint,
+    palette: &CarMaterials,
+) {
+    if USE_GLB_CAR_BODY
+        && let Some(scene) = car_body_scene.and_then(|assets| assets.scenes.get(model))
+    {
+        commands.entity(chassis).with_children(|parent| {
+            parent.spawn((
+                WorldAssetRoot(scene.clone()),
+                Transform::from_rotation(glb_body_rotation()),
+                CarPaintTarget(paint),
+            ));
+        });
+        return;
+    }
+
+    spawn_body_procedural(commands, chassis, meshes, palette);
+}
+
+/// Carroceria em cuboides (fallback e iteração de arte).
+fn spawn_body_procedural(
     commands: &mut Commands,
     chassis: Entity,
     meshes: &CarMeshes,
@@ -362,4 +465,46 @@ fn spawn_body(
                 .with_rotation(Quat::from_rotation_x(0.14)),
         ));
     });
+}
+
+/// Pinta a malha `paint` do GLB com a cor do carro.
+///
+/// O GLB traz uma cor fixa; cada carro recebe o próprio material, para que
+/// jogador e adversários tenham cores diferentes sem compartilhar handle.
+pub fn paint_car_bodies(
+    mut commands: Commands,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    parts: Query<(Entity, &Name, &MeshMaterial3d<StandardMaterial>), Added<Mesh3d>>,
+    parents: Query<&ChildOf>,
+    targets: Query<&CarPaintTarget>,
+) {
+    for (entity, name, material) in &parts {
+        if !name.as_str().ends_with(PAINT_MATERIAL_SUFFIX) {
+            continue;
+        }
+
+        // Sobe a hierarquia até achar o nó do GLB que carrega a cor do carro.
+        let mut current = entity;
+        let paint = loop {
+            if let Ok(target) = targets.get(current) {
+                break Some(target.0);
+            }
+            match parents.get(current) {
+                Ok(parent) => current = parent.parent(),
+                Err(_) => break None,
+            }
+        };
+        let Some(paint) = paint else {
+            continue;
+        };
+
+        let Some(source) = materials.get(&material.0).cloned() else {
+            continue;
+        };
+        let painted = materials.add(StandardMaterial {
+            base_color: paint.body,
+            ..source
+        });
+        commands.entity(entity).insert(MeshMaterial3d(painted));
+    }
 }

@@ -49,6 +49,34 @@ const CONTROL_POINTS: [Vec3; 23] = [
     Vec3::new(-76.0, TRACK_Y, -184.0),
 ];
 
+/// Pontos de controle do traçado do deserto (x, z) em metros, aprovado pelo
+/// usuário. Diferente do circuito: retas longas e curvas suaves, sem grampos.
+const DESERT_CONTROL_POINTS: [Vec3; 23] = [
+    Vec3::new(0.0, TRACK_Y, -220.0),
+    Vec3::new(120.0, TRACK_Y, -230.0),
+    Vec3::new(230.0, TRACK_Y, -180.0),
+    Vec3::new(240.0, TRACK_Y, -80.0),
+    Vec3::new(180.0, TRACK_Y, -20.0),
+    Vec3::new(110.0, TRACK_Y, 10.0),
+    Vec3::new(90.0, TRACK_Y, 70.0),
+    Vec3::new(150.0, TRACK_Y, 130.0),
+    Vec3::new(230.0, TRACK_Y, 150.0),
+    Vec3::new(250.0, TRACK_Y, 220.0),
+    Vec3::new(170.0, TRACK_Y, 280.0),
+    Vec3::new(60.0, TRACK_Y, 250.0),
+    Vec3::new(0.0, TRACK_Y, 180.0),
+    Vec3::new(-70.0, TRACK_Y, 190.0),
+    Vec3::new(-130.0, TRACK_Y, 250.0),
+    Vec3::new(-220.0, TRACK_Y, 220.0),
+    Vec3::new(-240.0, TRACK_Y, 140.0),
+    Vec3::new(-180.0, TRACK_Y, 90.0),
+    Vec3::new(-200.0, TRACK_Y, 20.0),
+    Vec3::new(-130.0, TRACK_Y, -30.0),
+    Vec3::new(-80.0, TRACK_Y, -110.0),
+    Vec3::new(-120.0, TRACK_Y, -190.0),
+    Vec3::new(-60.0, TRACK_Y, -230.0),
+];
+
 /// Uma seção transversal da pista.
 #[derive(Clone, Copy, Debug)]
 pub struct TrackSample {
@@ -108,6 +136,11 @@ impl TrackLayout {
     /// Constrói o traçado a partir dos pontos de controle do circuito.
     pub fn circuit() -> Self {
         Self::from_control_points(&CONTROL_POINTS)
+    }
+
+    /// Constrói o traçado do deserto do Egito.
+    pub fn desert() -> Self {
+        Self::from_control_points(&DESERT_CONTROL_POINTS)
     }
 
     pub fn from_control_points(points: &[Vec3]) -> Self {
@@ -366,5 +399,20 @@ fn apply_profile(samples: &mut [TrackSample]) {
         sample.half_width = BASE_HALF_WIDTH + 2.5 * (1.0 - intensity);
         sample.banking = sample.curvature.signum() * intensity * MAX_BANKING;
         sample.up = Quat::from_axis_angle(sample.tangent, sample.banking) * Vec3::Y;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deserto_tem_tracado_proprio_e_mais_longo_que_o_circuito() {
+        let circuit = TrackLayout::circuit();
+        let desert = TrackLayout::desert();
+
+        // O traçado do deserto deve ser diferente do circuito, não uma cópia.
+        assert!((desert.length() - circuit.length()).abs() > 100.0);
+        assert!(desert.length() > 1000.0);
     }
 }
