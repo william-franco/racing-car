@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-13
+
+- Commit: Updated Bevy 0.20 and Avian 0.8 with API fixes.
+  - Upgraded Bevy 0.20.1 and Avian3D 0.8, enabled `render_dev_tools` for the FPS overlay, and adapted physics/UI code to the new APIs.
+  - Documented dependency versions in the README.
+
 ## 2026-10-12
 
 - Commit: Renamed Cargo package to use hyphen convention.
